@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>伊能忠敬ごっこ 〜 導線測量シミュレーター</title>
+<style>
+  :root{
+    --ink:#2b2820;
+    --paper:#f3ecd8;
+    --paper2:#e8ddc0;
+    --accent:#a33b2a;
+    --accent2:#3a5a40;
+    --line:#8a7d5e;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    -webkit-tap-highlight-color:transparent;
+    overscroll-behavior:none;
+    touch-action:manipulation;
+  }
+  #app{
+    display:flex;flex-direction:column;
+    height:100%;
+    max-width:520px;
+    margin:0 auto;
+    background:var(--paper);
+  }
+  header{
+    padding:10px 14px 6px;
+    border-bottom:2px solid var(--line);
+    text-align:center;
+    flex:0 0 auto;
+  }
+  header h1{
+    margin:0;
+    font-size:1.15em;
+    letter-spacing:.08em;
+  }
+  header .sub{
+    font-size:.72em;
+    color:#665;
+    margin-top:2px;
+  }
+  #permBar{
+    padding:8px 14px;
+    background:#fff4e0;
+    border-bottom:1px solid var(--line);
+    font-size:.82em;
+    display:none;
+    text-align:center;
+  }
+  #permBar button{
+    margin-top:6px;
+    padding:6px 14px;
+    border-radius:6px;
+    border:1px solid var(--accent);
+    background:var(--accent);
+    color:#fff;
+    font-size:.9em;
+  }
+  #statusRow{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:6px 14px;
+    font-size:.78em;
+    border-bottom:1px solid var(--line);
+    flex:0 0 auto;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  #statusRow .item{white-space:nowrap;}
+  #headingBig{
+    font-size:1.3em;
+    font-weight:bold;
+    color:var(--accent);
+  }
+  #canvasWrap{
+    position:relative;
+    flex:1 1 auto;
+    min-height:220px;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(138,125,94,.15) 39px 40px),
+      repeating-linear-gradient(90deg, transparent 0 39px, rgba(138,125,94,.15) 39px 40px),
+      var(--paper2);
+    overflow:hidden;
+    touch-action:none;
+  }
+  #mapCanvas{
+    display:block;
+    width:100%;
+    height:100%;
+  }
+  #scaleLabel{
+    position:absolute;
+    left:8px;bottom:6px;
+    font-size:.7em;
+    background:rgba(255,255,255,.7);
+    padding:2px 6px;
+    border-radius:4px;
+    color:#544;
+  }
+  #zoomControls{
+    position:absolute;
+    right:8px;bottom:8px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    z-index:5;
+  }
+  #zoomControls button{
+    width:38px;height:38px;
+    border-radius:50%;
+    border:1px solid var(--line);
+    background:rgba(255,253,246,.92);
+    color:var(--ink);
+    font-size:1.1em;
+    font-weight:bold;
+    box-shadow:0 2px 4px rgba(0,0,0,.15);
+  }
+  #zoomControls button:active{ transform:scale(.92); }
+  #viewButtons{
+    position:absolute;
+    left:8px;top:8px;
+    display:flex;
+    gap:6px;
+    z-index:5;
+  }
+  #viewButtons button{
+    padding:6px 10px;
+    border-radius:14px;
+    border:1px solid var(--line);
+    background:rgba(255,253,246,.92);
+    font-size:.72em;
+    color:var(--ink);
+    box-shadow:0 2px 4px rgba(0,0,0,.15);
+  }
+  #viewButtons button:active{ transform:scale(.95); }
+  #controls{
+    flex:0 0 auto;
+    padding:10px 14px 6px;
+    border-top:2px solid var(--line);
+  }
+  .row{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    margin-bottom:8px;
+  }
+  .row label{
+    font-size:.78em;
+    white-space:nowrap;
+    color:#544;
+  }
+  .row input[type=number]{
+    width:70px;
+    padding:5px 6px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    background:#fffdf6;
+    font-size:.95em;
+  }
+  .row input[type=text]{
+    flex:1;
+    padding:6px 8px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    background:#fffdf6;
+    font-size:.9em;
+  }
+  #bigButtons{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  #stepBtn{
+    width:100%;
+    padding:30px 0;
+    font-size:1.6em;
+    font-weight:bold;
+    border-radius:14px;
+    border:none;
+    background:var(--accent);
+    color:#fff;
+    letter-spacing:.2em;
+    box-shadow:0 4px 0 #7a2c1f;
+    touch-action:manipulation;
+  }
+  #stepBtn:active{
+    transform:translateY(3px);
+    box-shadow:0 1px 0 #7a2c1f;
+  }
+  #landmarkBtn{
+    width:100%;
+    padding:13px 0;
+    font-size:.95em;
+    font-weight:bold;
+    border-radius:10px;
+    border:none;
+    background:var(--accent2);
+    color:#fff;
+    box-shadow:0 3px 0 #24392a;
+    touch-action:manipulation;
+  }
+  #landmarkBtn:active{
+    transform:translateY(2px);
+    box-shadow:0 1px 0 #24392a;
+  }
+  .smallBtnRow{
+    display:flex;
+    gap:8px;
+    margin-bottom:8px;
+  }
+  .smallBtn{
+    flex:1;
+    padding:9px 0;
+    font-size:.82em;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:#fffdf6;
+    color:var(--ink);
+  }
+  .smallBtn.danger{color:var(--accent);border-color:var(--accent);}
+  #undoRow{
+    margin-bottom:8px;
+  }
+  #undoBtn{
+    position:relative;
+    overflow:hidden;
+    width:100%;
+    padding:8px 0;
+    font-size:.78em;
+    border-radius:8px;
+    border:1px dashed var(--line);
+    background:#fffdf6;
+    color:#776b52;
+  }
+  #undoBtn::before{
+    content:'';
+    position:absolute;
+    left:0;top:0;bottom:0;
+    width:0%;
+    background:rgba(163,59,42,.22);
+    transition:width .55s linear;
+  }
+  #undoBtn.pressing::before{
+    width:100%;
+  }
+  #undoBtn span{position:relative;z-index:1;}
+  #log{
+    flex:0 0 auto;
+    max-height:22vh;
+    overflow-y:auto;
+    border-top:1px dashed var(--line);
+    font-size:.72em;
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+  }
+  th,td{
+    padding:3px 6px;
+    text-align:center;
+    border-bottom:1px solid #ddd0ac;
+    white-space:nowrap;
+  }
+  th{
+    position:sticky;top:0;
+    background:var(--paper2);
+  }
+  tr.landmark td{color:var(--accent2);}
+  #landmarkModal{
+    position:fixed;inset:0;
+    background:rgba(0,0,0,.4);
+    display:none;
+    align-items:center;justify-content:center;
+    z-index:50;
+  }
+  #landmarkModal .box{
+    background:#fffdf6;
+    padding:16px;
+    border-radius:10px;
+    width:80%;
+    max-width:340px;
+  }
+  #landmarkModal .box h3{margin:0 0 10px;font-size:1em;}
+  #landmarkModal .box .btns{
+    display:flex;gap:8px;margin-top:12px;
+  }
+  #landmarkModal .box button{
+    flex:1;padding:8px 0;border-radius:6px;border:1px solid var(--line);background:#fff;
+  }
+  #landmarkModal .box button.ok{background:var(--accent2);color:#fff;border:none;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1>伊能忠敬ごっこ</h1>
+    <div class="sub">歩測 × 方位で測量する導線マップ</div>
+  </header>
+
+  <div id="permBar">
+    このスマホの方位センサーを使うには許可が必要です。<br>
+    <button id="permBtn">方位センサーを許可する</button>
+  </div>
+
+  <div id="statusRow">
+    <div class="item">方位: <span id="headingBig">--°</span></div>
+    <div class="item">歩数: <span id="stepCount">0</span></div>
+    <div class="item">総距離: <span id="totalDist">0.0</span> m</div>
+    <div class="item">目印: <span id="landmarkCount">0</span></div>
+  </div>
+
+  <div id="canvasWrap">
+    <canvas id="mapCanvas"></canvas>
+    <div id="scaleLabel"></div>
+    <div id="viewButtons">
+      <button id="fitBtn">全体表示</button>
+      <button id="centerBtn">現在地</button>
+    </div>
+    <div id="zoomControls">
+      <button id="zoomInBtn">＋</button>
+      <button id="zoomOutBtn">－</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="row">
+      <label>歩幅(m)</label>
+      <input type="number" id="stepLength" value="0.70" step="0.01" min="0.1" max="2">
+      <label style="margin-left:auto;">手動方位</label>
+      <input type="checkbox" id="manualMode">
+      <input type="number" id="manualHeading" value="0" min="0" max="359" style="width:60px;display:none;">
+    </div>
+
+    <div id="bigButtons">
+      <button id="stepBtn">一　歩</button>
+      <button id="landmarkBtn">目印を測量(動かず方位だけ記録)</button>
+    </div>
+
+    <div id="undoRow">
+      <button id="undoBtn"><span>長押しで一つ戻す(0.6秒)</span></button>
+    </div>
+
+    <div class="smallBtnRow">
+      <button class="smallBtn" id="exportBtn">CSV書出</button>
+      <button class="smallBtn danger" id="resetBtn">全て消去</button>
+    </div>
+  </div>
+
+  <div id="log">
+    <div id="logNote" style="font-size:.68em;color:#776b52;padding:3px 8px;background:var(--paper2);">直近<span id="logCap">200</span>件を表示中(全件はCSV書出に含まれます)</div>
+    <table>
+      <thead>
+        <tr><th>#</th><th>種別</th><th>時刻</th><th>方位</th><th>歩幅/名称</th><th>X</th><th>Y</th></tr>
+      </thead>
+      <tbody id="logBody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<div id="landmarkModal">
+  <div class="box">
+    <h3>目印の名前を入力</h3>
+    <input type="text" id="landmarkName" placeholder="例: 富士山、〇〇神社の鳥居" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;">
+    <div class="btns">
+      <button id="landmarkCancel">キャンセル</button>
+      <button class="ok" id="landmarkOk">記録する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 状態 ----------
+  let points = [];          // {idx,type:'step'|'landmark',time,heading,length,name,x,y}
+  let currentPos = {x:0,y:0}; // メートル単位。x=東(+), y=北(+)
+  let currentHeading = null;
+  let pendingLandmarkHeading = null;
+
+  // ---------- 表示(パン・ズーム)状態 ----------
+  let viewScale = 20;          // px / m
+  let viewCenter = {x:0,y:0};  // 画面中央に来るデータ座標
+  let autoFit = true;          // trueの間は毎回自動で全体表示に合わせる
+  const MIN_SCALE = 0.02, MAX_SCALE = 400;
+  function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  const el = id => document.getElementById(id);
+  const headingBigEl = el('headingBig');
+  const stepCountEl = el('stepCount');
+  const totalDistEl = el('totalDist');
+  const landmarkCountEl = el('landmarkCount');
+  const logBody = el('logBody');
+  const canvas = el('mapCanvas');
+  const ctx = canvas.getContext('2d');
+  const scaleLabel = el('scaleLabel');
+  const manualModeChk = el('manualMode');
+  const manualHeadingInput = el('manualHeading');
+
+  // ---------- キャンバスのリサイズ ----------
+  function resizeCanvas(){
+    const wrap = el('canvasWrap');
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = wrap.clientWidth * dpr;
+    canvas.height = wrap.clientHeight * dpr;
+    canvas.style.width = wrap.clientWidth + 'px';
+    canvas.style.height = wrap.clientHeight + 'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    redraw();
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // ---------- 方位センサー ----------
+  function normalizeHeading(h){
+    h = h % 360;
+    if(h < 0) h += 360;
+    return h;
+  }
+
+  function handleOrientation(event){
+    let heading = null;
+    if(typeof event.webkitCompassHeading === 'number'){
+      // iOS Safari: 0=北、時計回り、そのまま使える
+      heading = event.webkitCompassHeading;
+    } else if(event.absolute === true && event.alpha !== null){
+      // Android等: alphaは反時計回りが正のことが多いため反転
+      heading = 360 - event.alpha;
+    } else if(event.alpha !== null){
+      heading = 360 - event.alpha;
+    }
+    if(heading !== null){
+      currentHeading = normalizeHeading(heading);
+      updateHeadingDisplay();
+    }
+  }
+
+  function updateHeadingDisplay(){
+    if(manualModeChk.checked){
+      headingBigEl.textContent = normalizeHeading(parseFloat(manualHeadingInput.value)||0).toFixed(0) + '°';
+    } else if(currentHeading !== null){
+      headingBigEl.textContent = currentHeading.toFixed(0) + '°';
+    } else {
+      headingBigEl.textContent = '--°';
+    }
+  }
+
+  function getActiveHeading(){
+    if(manualModeChk.checked){
+      return normalizeHeading(parseFloat(manualHeadingInput.value)||0);
+    }
+    return currentHeading;
+  }
+
+  manualModeChk.addEventListener('change', ()=>{
+    manualHeadingInput.style.display = manualModeChk.checked ? 'inline-block' : 'none';
+    updateHeadingDisplay();
+  });
+  manualHeadingInput.addEventListener('input', updateHeadingDisplay);
+
+  function setupOrientation(){
+    if(typeof DeviceOrientationEvent !== 'undefined' &&
+       typeof DeviceOrientationEvent.requestPermission === 'function'){
+      // iOS 13+: 許可が必要
+      el('permBar').style.display = 'block';
+      el('permBtn').addEventListener('click', ()=>{
+        DeviceOrientationEvent.requestPermission().then(state=>{
+          if(state === 'granted'){
+            window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+            window.addEventListener('deviceorientation', handleOrientation, true);
+            el('permBar').style.display = 'none';
+          } else {
+            alert('方位センサーの許可が得られませんでした。手動方位モードをご利用ください。');
+          }
+        }).catch(()=>{
+          alert('このブラウザでは方位センサーが使えません。手動方位モードをご利用ください。');
+        });
+      });
+    } else if('DeviceOrientationEvent' in window){
+      window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+      window.addEventListener('deviceorientation', handleOrientation, true);
+    } else {
+      manualModeChk.checked = true;
+      manualHeadingInput.style.display = 'inline-block';
+    }
+  }
+
+  // ---------- データ操作 ----------
+  function fmtTime(d){
+    const p = n => String(n).padStart(2,'0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
+  function addStep(){
+    const heading = getActiveHeading();
+    if(heading === null){
+      alert('方位がまだ取得できていません。少し待つか、手動方位モードを使ってください。');
+      return;
+    }
+    const stepLen = parseFloat(el('stepLength').value) || 0.7;
+    const rad = heading * Math.PI/180;
+    const dx = stepLen * Math.sin(rad);
+    const dy = stepLen * Math.cos(rad);
+    const nx = currentPos.x + dx;
+    const ny = currentPos.y + dy;
+    const p = {
+      idx: points.length+1,
+      type:'step',
+      time: new Date(),
+      heading: heading,
+      length: stepLen,
+      name:'',
+      x:nx, y:ny
+    };
+    points.push(p);
+    currentPos = {x:nx,y:ny};
+    afterChange(p);
+  }
+
+  function openLandmarkModal(){
+    const heading = getActiveHeading();
+    if(heading === null){
+      alert('方位がまだ取得できていません。少し待つか、手動方位モードを使ってください。');
+      return;
+    }
+    pendingLandmarkHeading = heading;
+    el('landmarkName').value = '';
+    el('landmarkModal').style.display = 'flex';
+    setTimeout(()=>el('landmarkName').focus(),50);
+  }
+
+  function confirmLandmark(){
+    const name = el('landmarkName').value.trim() || '目印';
+    const p = {
+      idx: points.length+1,
+      type:'landmark',
+      time: new Date(),
+      heading: pendingLandmarkHeading,
+      length: '',
+      name: name,
+      x: currentPos.x,
+      y: currentPos.y
+    };
+    points.push(p);
+    el('landmarkModal').style.display = 'none';
+    afterChange(p);
+  }
+
+  el('landmarkOk').addEventListener('click', confirmLandmark);
+  el('landmarkCancel').addEventListener('click', ()=>{ el('landmarkModal').style.display='none'; });
+
+  function undo(){
+    if(points.length === 0) return;
+    points.pop();
+    // currentPosを最後のstepから再計算
+    const lastStep = [...points].reverse().find(p=>p.type==='step');
+    currentPos = lastStep ? {x:lastStep.x,y:lastStep.y} : {x:0,y:0};
+    afterChange();
+  }
+
+  function resetAll(){
+    if(!confirm('記録をすべて消去します。よろしいですか？')) return;
+    points = [];
+    currentPos = {x:0,y:0};
+    afterChange();
+  }
+
+  function afterChange(newPoint){
+    updateStats();
+    if(newPoint){
+      appendLogRow(newPoint);
+    } else {
+      rebuildLog();
+    }
+    redraw();
+  }
+
+  function updateStats(){
+    const steps = points.filter(p=>p.type==='step');
+    const landmarks = points.filter(p=>p.type==='landmark');
+    stepCountEl.textContent = steps.length;
+    landmarkCountEl.textContent = landmarks.length;
+    const total = steps.reduce((s,p)=>s+p.length,0);
+    totalDistEl.textContent = total.toFixed(1);
+  }
+
+  const MAX_LOG_ROWS = 200; // 表示する行数の上限(全件はCSVに出力される)
+
+  function rowHTML(p){
+    const cls = p.type==='landmark' ? 'landmark' : '';
+    const typeLabel = p.type==='step' ? '歩' : '目印';
+    const lenOrName = p.type==='step' ? p.length.toFixed(2)+'m' : p.name;
+    return `<tr class="${cls}">
+        <td>${p.idx}</td>
+        <td>${typeLabel}</td>
+        <td>${fmtTime(p.time)}</td>
+        <td>${p.heading.toFixed(1)}°</td>
+        <td>${lenOrName}</td>
+        <td>${p.x.toFixed(2)}</td>
+        <td>${p.y.toFixed(2)}</td>
+      </tr>`;
+  }
+
+  // 全件を最新順に並べ替えて、直近MAX_LOG_ROWS件だけ描画し直す(undo・reset時のみ使用)
+  function rebuildLog(){
+    const recent = points.slice(-MAX_LOG_ROWS).reverse();
+    logBody.innerHTML = recent.map(rowHTML).join('');
+    el('logCap').textContent = Math.min(MAX_LOG_ROWS, points.length);
+  }
+
+  // 新しい1件だけを先頭に追加する(一歩・目印を記録した時に使用。件数に関わらず一定の速さ)
+  function appendLogRow(p){
+    logBody.insertAdjacentHTML('afterbegin', rowHTML(p));
+    while(logBody.children.length > MAX_LOG_ROWS){
+      logBody.removeChild(logBody.lastElementChild);
+    }
+    el('logCap').textContent = Math.min(MAX_LOG_ROWS, points.length);
+  }
+
+  // ---------- 自動全体表示の計算 ----------
+  function computeAutoFit(w,h){
+    let minX=0, maxX=currentPos.x, minY=0, maxY=currentPos.y;
+    if(currentPos.x<minX) minX=currentPos.x; if(currentPos.x>maxX) maxX=currentPos.x;
+    if(currentPos.y<minY) minY=currentPos.y; if(currentPos.y>maxY) maxY=currentPos.y;
+    for(const p of points){
+      if(p.x<minX) minX=p.x; if(p.x>maxX) maxX=p.x;
+      if(p.y<minY) minY=p.y; if(p.y>maxY) maxY=p.y;
+    }
+    const spanX = Math.max(maxX-minX, 1);
+    const spanY = Math.max(maxY-minY, 1);
+    const pad = 60;
+    let scale = Math.min((w-pad*2)/spanX, (h-pad*2)/spanY, 40);
+    scale = clamp(scale, MIN_SCALE, MAX_SCALE);
+    return { scale, cx:(minX+maxX)/2, cy:(minY+maxY)/2 };
+  }
+
+  // 画面上の(mx,my)ピクセル位置のデータ座標を保ったままscaleをnewScaleに変更する
+  function applyZoom(newScale, mx, my){
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    newScale = clamp(newScale, MIN_SCALE, MAX_SCALE);
+    const dataX = (mx - w/2)/viewScale + viewCenter.x;
+    const dataY = viewCenter.y - (my - h/2)/viewScale;
+    viewScale = newScale;
+    viewCenter.x = dataX - (mx - w/2)/viewScale;
+    viewCenter.y = dataY + (my - h/2)/viewScale;
+  }
+
+  // ---------- 描画 ----------
+  function redraw(){
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0,0,w,h);
+    if(w===0||h===0) return;
+
+    const steps = points.filter(p=>p.type==='step');
+
+    if(autoFit){
+      const fit = computeAutoFit(w,h);
+      viewScale = fit.scale;
+      viewCenter = {x:fit.cx, y:fit.cy};
+    }
+    const scaleClamped = viewScale;
+
+    const cx0 = w/2 - viewCenter.x*scaleClamped;
+    const cy0 = h/2 + viewCenter.y*scaleClamped;
+
+    function toCanvas(x,y){
+      return { cx: cx0 + x*scaleClamped, cy: cy0 - y*scaleClamped };
+    }
+
+    // 方眼と方位表示(N)
+    ctx.save();
+    ctx.strokeStyle = '#a33b2a';
+    ctx.fillStyle = '#a33b2a';
+    ctx.font = 'bold 14px serif';
+    ctx.textAlign='center';
+    ctx.beginPath();
+    ctx.moveTo(w-30, 30); ctx.lineTo(w-30, 10);
+    ctx.moveTo(w-30,10); ctx.lineTo(w-35,18);
+    ctx.moveTo(w-30,10); ctx.lineTo(w-25,18);
+    ctx.stroke();
+    ctx.fillText('N', w-30, 45);
+    ctx.restore();
+
+    // 歩みの軌跡ライン
+    ctx.beginPath();
+    ctx.strokeStyle = '#5b4632';
+    ctx.lineWidth = 2;
+    let started=false;
+    let prev = {x:0,y:0};
+    steps.forEach(p=>{
+      const c1 = toCanvas(prev.x,prev.y);
+      const c2 = toCanvas(p.x,p.y);
+      if(!started){ ctx.moveTo(c1.cx,c1.cy); started=true; }
+      ctx.lineTo(c2.cx,c2.cy);
+      prev = {x:p.x,y:p.y};
+    });
+    ctx.stroke();
+
+    // 各歩の点(点数が多い時は間引いて描画負荷を抑える。線は間引かず正確に描画)
+    const dotStep = steps.length > 400 ? Math.ceil(steps.length/400) : 1;
+    for(let i=0;i<steps.length;i+=dotStep){
+      const p = steps[i];
+      const c = toCanvas(p.x,p.y);
+      ctx.beginPath();
+      ctx.arc(c.cx,c.cy,3,0,Math.PI*2);
+      ctx.fillStyle = '#5b4632';
+      ctx.fill();
+    }
+
+    // 起点マーク
+    const origin = toCanvas(0,0);
+    ctx.beginPath();
+    ctx.arc(origin.cx,origin.cy,5,0,Math.PI*2);
+    ctx.fillStyle = '#3a5a40';
+    ctx.fill();
+    ctx.fillStyle='#2b2820';
+    ctx.font='11px serif';
+    ctx.fillText('出発点', origin.cx, origin.cy-10);
+
+    // 目印(方位線・矢印)
+    const landmarks = points.filter(p=>p.type==='landmark');
+    landmarks.forEach(p=>{
+      const c = toCanvas(p.x,p.y);
+      const rad = p.heading*Math.PI/180;
+      const len = Math.min(w,h)*0.35;
+      const ex = c.cx + len*Math.sin(rad);
+      const ey = c.cy - len*Math.cos(rad);
+      ctx.save();
+      ctx.strokeStyle = '#3a5a40';
+      ctx.setLineDash([5,4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(c.cx,c.cy);
+      ctx.lineTo(ex,ey);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 矢印の先端
+      const ang = Math.atan2(ey-c.cy, ex-c.cx);
+      ctx.beginPath();
+      ctx.moveTo(ex,ey);
+      ctx.lineTo(ex-10*Math.cos(ang-0.4), ey-10*Math.sin(ang-0.4));
+      ctx.lineTo(ex-10*Math.cos(ang+0.4), ey-10*Math.sin(ang+0.4));
+      ctx.closePath();
+      ctx.fillStyle = '#3a5a40';
+      ctx.fill();
+      ctx.font = '11px serif';
+      ctx.fillText(p.name, ex, ey - 8);
+      ctx.restore();
+    });
+
+    // 現在位置(最後の歩みの場所)
+    const cur = toCanvas(currentPos.x, currentPos.y);
+    ctx.beginPath();
+    ctx.arc(cur.cx,cur.cy,6,0,Math.PI*2);
+    ctx.fillStyle = '#a33b2a';
+    ctx.fill();
+    ctx.strokeStyle='#fff';
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+
+    // 現在の向きの矢印(センサーの向き)
+    const heading = getActiveHeading();
+    if(heading !== null){
+      const rad = heading*Math.PI/180;
+      const len2 = 22;
+      const ex2 = cur.cx + len2*Math.sin(rad);
+      const ey2 = cur.cy - len2*Math.cos(rad);
+      ctx.beginPath();
+      ctx.strokeStyle='#a33b2a';
+      ctx.lineWidth=2;
+      ctx.moveTo(cur.cx,cur.cy);
+      ctx.lineTo(ex2,ey2);
+      ctx.stroke();
+    }
+
+    scaleLabel.textContent = `縮尺: 約 ${scaleClamped.toFixed(1)} px/m`;
+  }
+
+  // ---------- CSV書き出し ----------
+  function exportCSV(){
+    if(points.length === 0){
+      alert('記録がありません。');
+      return;
+    }
+    const header = ['番号','種別','時刻','方位(度)','歩幅または名称(m/名称)','X(m,東+)','Y(m,北+)'];
+    const rows = points.map(p=>{
+      const typeLabel = p.type==='step' ? '歩み' : '目印';
+      const lenOrName = p.type==='step' ? p.length.toFixed(2) : p.name.replace(/[",\n]/g,' ');
+      return [
+        p.idx,
+        typeLabel,
+        p.time.toLocaleString('ja-JP'),
+        p.heading.toFixed(1),
+        lenOrName,
+        p.x.toFixed(3),
+        p.y.toFixed(3)
+      ].map(v=>`"${v}"`).join(',');
+    });
+    const csv = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+    a.href = url;
+    a.download = `ino_survey_${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // ---------- イベント登録 ----------
+  el('stepBtn').addEventListener('click', addStep);
+  el('landmarkBtn').addEventListener('click', openLandmarkModal);
+  el('resetBtn').addEventListener('click', resetAll);
+  el('exportBtn').addEventListener('click', exportCSV);
+
+  // 「戻す」は誤タップ防止のため長押し(0.6秒)でのみ実行
+  const undoBtn = el('undoBtn');
+  let undoTimer = null;
+  function startUndoPress(e){
+    e.preventDefault();
+    undoBtn.classList.add('pressing');
+    undoTimer = setTimeout(()=>{
+      undo();
+      undoBtn.classList.remove('pressing');
+    }, 600);
+  }
+  function cancelUndoPress(){
+    clearTimeout(undoTimer);
+    undoBtn.classList.remove('pressing');
+  }
+  undoBtn.addEventListener('pointerdown', startUndoPress);
+  undoBtn.addEventListener('pointerup', cancelUndoPress);
+  undoBtn.addEventListener('pointerleave', cancelUndoPress);
+  undoBtn.addEventListener('pointercancel', cancelUndoPress);
+
+  // スペースキーでも一歩(PCテスト用)
+  document.addEventListener('keydown', e=>{
+    if(e.code === 'Space'){ e.preventDefault(); addStep(); }
+  });
+
+  // ---------- 地図のパン・ピンチズーム ----------
+  const activePointers = new Map(); // pointerId -> {x,y}
+  let panLast = null;
+  let pinchStartDist = null;
+
+  function pointDist(a,b){
+    return Math.hypot(a.x-b.x, a.y-b.y);
+  }
+
+  canvas.style.touchAction = 'none';
+
+  canvas.addEventListener('pointerdown', e=>{
+    canvas.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    if(activePointers.size === 1){
+      panLast = {x:e.clientX, y:e.clientY};
+    } else if(activePointers.size === 2){
+      const pts = [...activePointers.values()];
+      pinchStartDist = pointDist(pts[0], pts[1]);
+      panLast = null;
+    }
+  });
+
+  canvas.addEventListener('pointermove', e=>{
+    if(!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+
+    if(activePointers.size === 1 && panLast){
+      const dx = e.clientX - panLast.x;
+      const dy = e.clientY - panLast.y;
+      panLast = {x:e.clientX, y:e.clientY};
+      autoFit = false;
+      viewCenter.x -= dx / viewScale;
+      viewCenter.y += dy / viewScale;
+      redraw();
+    } else if(activePointers.size === 2){
+      const pts = [...activePointers.values()];
+      const dist = pointDist(pts[0], pts[1]);
+      const mid = {x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2};
+      const rect = canvas.getBoundingClientRect();
+      const mx = mid.x - rect.left, my = mid.y - rect.top;
+      if(pinchStartDist){
+        const factor = dist / pinchStartDist;
+        autoFit = false;
+        applyZoom(viewScale * factor, mx, my);
+        pinchStartDist = dist;
+        redraw();
+      }
+    }
+  });
+
+  function releasePointer(e){
+    activePointers.delete(e.pointerId);
+    if(activePointers.size < 2) pinchStartDist = null;
+    if(activePointers.size === 1){
+      const remaining = [...activePointers.values()][0];
+      panLast = remaining;
+    } else {
+      panLast = null;
+    }
+  }
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', releasePointer);
+  canvas.addEventListener('pointerleave', releasePointer);
+
+  // PC用マウスホイールズーム
+  canvas.addEventListener('wheel', e=>{
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.15 : (1/1.15);
+    autoFit = false;
+    applyZoom(viewScale * factor, mx, my);
+    redraw();
+  }, {passive:false});
+
+  // ズーム・表示切り替えボタン
+  el('zoomInBtn').addEventListener('click', ()=>{
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    autoFit = false;
+    applyZoom(viewScale * 1.3, w/2, h/2);
+    redraw();
+  });
+  el('zoomOutBtn').addEventListener('click', ()=>{
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    autoFit = false;
+    applyZoom(viewScale / 1.3, w/2, h/2);
+    redraw();
+  });
+  el('fitBtn').addEventListener('click', ()=>{
+    autoFit = true;
+    redraw();
+  });
+  el('centerBtn').addEventListener('click', ()=>{
+    autoFit = false;
+    viewCenter = {x:currentPos.x, y:currentPos.y};
+    redraw();
+  });
+
+  // ---------- 初期化 ----------
+  setupOrientation();
+  resizeCanvas();
+  updateHeadingDisplay();
+  updateStats();
+
+  // センサーが数秒たっても値を返さない場合、手動モードを促す
+  setTimeout(()=>{
+    if(currentHeading === null && !manualModeChk.checked){
+      headingBigEl.textContent = '未取得(手動可)';
+    }
+  }, 4000);
+
+})();
+</script>
+</body>
+</html>
